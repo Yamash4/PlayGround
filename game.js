@@ -39,6 +39,7 @@
   try { const saved = JSON.parse(localStorage.getItem('brique-par-brique-v1')); if (saved) state = { ...defaults(), ...saved, talents: { ...defaults().talents, ...saved.talents }, perks: { ...defaults().perks, ...saved.perks } }; } catch (_) {}
   let wallMax = 12, wallHp = 12, wallDamage = 0, lastTime = 0, autoTick = 0, toastTimer, audioCtx;
   let bricks = [], debris = [], sparks = [], avatarSwing = 0, ballSwing = 0, hitTotal = 0;
+  let wallLayout = { left: 648 - 275 / 2, top: 400 - 74, wallW: 275, wallH: 74 };
   const canvas = $('#game-canvas'); const ctx = canvas.getContext('2d');
   const materialFor = (round) => [...MATERIALS].reverse().find(m => round >= m.at) || MATERIALS[0];
   const fmt = n => {
@@ -59,14 +60,36 @@
     const material = materialFor(state.round);
     wallMax = Math.max(12, Math.round(12 * Math.pow(1.34, state.round - 1) * material.toughness));
     wallHp = wallMax; wallDamage = 0;
-    const count = Math.min(30, Math.max(12, Math.ceil(wallMax / Math.max(1, Math.ceil(wallMax / 24)))));
+
+    // Le mur grandit à chaque manche : 12 briques au départ, jusqu'à environ 150.
+    const cols = Math.min(12, 6 + Math.floor((state.round - 1) / 3));
+    const rows = Math.min(13, 2 + Math.floor((state.round - 1) / 2));
+    const count = cols * rows;
+    const wallW = Math.min(520, 275 + (state.round - 1) * 12);
+    const wallH = Math.min(310, 74 + (state.round - 1) * 10);
+    const left = 648 - wallW / 2;
+    const top = 400 - wallH;
+    const gap = 3;
+    const bw = (wallW - gap * (cols - 1)) / cols;
+    const bh = (wallH - gap * (rows - 1)) / rows;
+
     bricks = [];
-    const cols = 6, rows = Math.ceil(count / cols);
     for (let i = 0; i < count; i++) {
       const row = Math.floor(i / cols), col = i % cols;
-      const stagger = row % 2 ? 0 : 0;
-      bricks.push({ id: i, x: 485 + col * 55 + stagger, y: 172 + row * 37, w: 51, h: 33, hp: wallMax / count, maxHp: wallMax / count, alive: true, crack: 0 });
+      const stagger = row % 2 ? bw * .18 : 0;
+      bricks.push({
+        id: i,
+        x: left + col * (bw + gap) + stagger,
+        y: top + row * (bh + gap),
+        w: bw,
+        h: bh,
+        hp: wallMax / count,
+        maxHp: wallMax / count,
+        alive: true,
+        crack: 0
+      });
     }
+    wallLayout = { left, top, wallW, wallH };
     render();
   }
   function save() { try { localStorage.setItem('brique-par-brique-v1', JSON.stringify(state)); } catch (_) {} }
@@ -216,29 +239,31 @@
   }
   function rect(x,y,w,h,color) { ctx.fillStyle=color; ctx.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h)); }
   function drawWorker() {
-    const bob=avatarSwing>0?Math.sin((1-avatarSwing)*Math.PI)*-5:0, x=235, y=366+bob;
+    const phase=avatarSwing>0 ? 1-avatarSwing : 0;
+    const hit=Math.sin(phase*Math.PI);
+    const bob=avatarSwing>0 ? -Math.sin(phase*Math.PI)*5 : 0;
+    const x=235, y=366+bob;
     rect(x+8,y+68,25,10,'#28313a'); rect(x+38,y+68,25,10,'#28313a');
     rect(x+12,y+47,18,24,'#345b6a'); rect(x+38,y+47,18,24,'#345b6a'); rect(x+9,y+42,51,31,'#347a70');
     rect(x+29,y+43,8,26,'#f1b84f'); rect(x+6,y+19,57,28,'#e48743'); rect(x+12,y+22,45,27,'#e49a4f');
     rect(x+48,y+25,15,11,'#e0a56d'); rect(x+55,y+29,17,8,'#efbb82');
     rect(x+16,y-11,38,34,'#e7ae7e'); rect(x+12,y-15,45,12,'#f0c24f'); rect(x+18,y-21,34,8,'#dca83f');
     rect(x+24,y+1,4,5,'#2c3035'); rect(x+43,y+1,4,5,'#2c3035'); rect(x+29,y+13,15,3,'#a65648');
-    if(avatarSwing>0){
-      ctx.save();ctx.translate(x+57,y+31);
-      const id=state.equipped;
-      const pose=['sledge','jackhammer','wrecking','crane'].includes(id)?-1.25:-.9;
-      ctx.rotate(pose*avatarSwing);
-      rect(0,0,12,26,'#e49a4f');rect(4,20,13,10,'#e0a56d');
-      drawHandTool(x+10-x-57,y+17-y-31);
-      ctx.restore();
-    }
-    else {rect(x+57,y+30,12,24,'#e49a4f');rect(x+58,y+50,14,9,'#e0a56d');drawHandTool(x+67,y+48);}
+
+    const pivotX=x+57, pivotY=y+31;
+    rect(pivotX,pivotY,12,24,'#e49a4f'); rect(pivotX+1,pivotY+20,14,9,'#e0a56d');
+    ctx.save();
+    ctx.translate(pivotX+7,pivotY+22);
+    const pose=['sledge','jackhammer','wrecking','crane'].includes(state.equipped) ? -1.05 : -.72;
+    ctx.rotate(avatarSwing>0 ? pose*(.25+.75*hit) : -.18);
+    drawHandTool(0,0);
+    ctx.restore();
     rect(x+8,y+73,29,4,'#151a20'); rect(x+38,y+73,29,4,'#151a20');
   }
   function drawHandTool(x,y) {
     const id=state.equipped, active=avatarSwing>0;
     const hit=active ? Math.sin((1-avatarSwing)*Math.PI) : 0;
-    ctx.save();ctx.translate(x,y);ctx.rotate(-hit*.75);
+    ctx.save();ctx.translate(x,y);
     if(id==='fists'){rect(-2,-2,16,12,'#e3a271');rect(-5,2,7,6,'#f1b98a');ctx.restore();return;}
     if(id==='spoon'){rect(3,-28,4,30,'#d7dfdf');rect(-2,-34,14,10,'#b9c6c8');rect(0,-31,10,4,'#edf3ef');ctx.restore();return;}
     if(id==='helmet'){rect(-2,-6,17,17,'#d8b14b');rect(-5,-2,24,5,'#ece0a5');rect(5,-15,8,13,'#64747b');ctx.restore();return;}
@@ -254,16 +279,20 @@
   }
   function drawWall() {
     const m=materialFor(state.round);
-    rect(474,151,347,242,'#242d31');
+    rect(wallLayout.left-12,wallLayout.top-12,wallLayout.wallW+24,wallLayout.wallH+24,'#242d31');
     for(const b of bricks){if(!b.alive)continue;
-      rect(b.x+3,b.y+4,b.w,b.h,'#10151a55');rect(b.x,b.y,b.w,b.h,m.color);
-      rect(b.x,b.y,b.w,5,'#ffffff30');rect(b.x,b.y+b.h-5,b.w,5,m.dark);
-      rect(b.x,b.y+5,4,b.h-10,m.dark);rect(b.x+b.w-4,b.y+5,4,b.h-10,'#00000022');
-      rect(b.x+7,b.y+9,12,3,'#ffffff1c');rect(b.x+29,b.y+20,9,3,m.dark+'88');
-      rect(b.x+20,b.y+15,3,3,m.dark+'55');
-      if(b.crack>.16){ctx.strokeStyle='#382e2c';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(b.x+18,b.y+7);ctx.lineTo(b.x+22,b.y+15);ctx.lineTo(b.x+16,b.y+21);ctx.lineTo(b.x+25,b.y+27);ctx.stroke();}
+      const shake=b.crack>.55&&avatarSwing>0 ? Math.sin(performance.now()/18+b.id)*.8 : 0;
+      rect(b.x+3+shake,b.y+4,b.w,b.h,'#10151a55');rect(b.x+shake,b.y,b.w,b.h,m.color);
+      rect(b.x+shake,b.y,Math.max(1,b.w),Math.max(3,Math.min(5,b.h*.18)),'#ffffff30');rect(b.x+shake,b.y+b.h-Math.min(5,b.h*.18),b.w,Math.min(5,b.h*.18),m.dark);
+      rect(b.x+shake,b.y+5,Math.max(3,b.w*.08),b.h-10,m.dark);rect(b.x+b.w-Math.max(3,b.w*.08)+shake,b.y+5,Math.max(3,b.w*.08),b.h-10,'#00000022');
+      if(b.w>18){rect(b.x+7+shake,b.y+9,Math.min(12,b.w*.24),3,'#ffffff1c');rect(b.x+b.w*.57+shake,b.y+b.h*.61,Math.min(9,b.w*.18),3,m.dark+'88');}
+      if(b.crack>.16){
+        ctx.strokeStyle='#382e2c';ctx.lineWidth=Math.max(1.5,Math.min(3,b.w*.05));ctx.beginPath();
+        ctx.moveTo(b.x+b.w*.35+shake,b.y+b.h*.18);ctx.lineTo(b.x+b.w*.43+shake,b.y+b.h*.45);
+        ctx.lineTo(b.x+b.w*.30+shake,b.y+b.h*.62);ctx.lineTo(b.x+b.w*.48+shake,b.y+b.h*.82);ctx.stroke();
+      }
     }
-    rect(454,393,390,15,'#6f6654');rect(454,408,390,5,'#b9a37a');rect(455,413,391,40,'#655f52');rect(475,419,365,4,'#87795f');
+    rect(wallLayout.left-18,400,wallLayout.wallW+36,15,'#6f6654');rect(wallLayout.left-18,415,wallLayout.wallW+36,5,'#b9a37a');rect(wallLayout.left-17,420,wallLayout.wallW+38,40,'#655f52');rect(wallLayout.left-2,426,wallLayout.wallW+4,4,'#87795f');
     rect(166,434,92,9,'#96846a');rect(183,427,37,7,'#b87851');rect(206,431,27,5,'#8d513b');
     rect(832,413,12,18,'#f0a146');rect(828,430,21,4,'#29323a');rect(836,417,5,5,'#fff0bd');
   }
