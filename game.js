@@ -75,11 +75,23 @@
     if (!state.sound) return;
     try { audioCtx ||= new (window.AudioContext || window.webkitAudioContext)(); const o = audioCtx.createOscillator(), g = audioCtx.createGain(); o.type = type; o.frequency.value = freq; g.gain.value = .045; g.gain.exponentialRampToValueAtTime(.001, audioCtx.currentTime + duration); o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + duration); } catch (_) {}
   }
+  function playToolSound() {
+    const id = state.equipped;
+    const sounds = {
+      fists:[105,.09,'square'], spoon:[260,.055,'triangle'], helmet:[82,.12,'square'],
+      sledge:[68,.16,'sawtooth'], jackhammer:[38,.13,'square'], dynamite:[520,.13,'sawtooth'],
+      cannon:[48,.2,'square'], excavator:[72,.18,'triangle'], wrecking:[58,.22,'square'],
+      crane:[130,.16,'triangle'], meteor:[45,.28,'sawtooth'], laser:[720,.12,'sine']
+    };
+    const s = sounds[id] || sounds.fists;
+    playSound(s[0] + Math.random()*25, s[1], s[2]);
+    if (id === 'dynamite' || id === 'cannon' || id === 'meteor') playSound(s[0]*.5,.16,'triangle');
+  }
   function damageWall(amount, manual = false, x = 680, y = 290) {
     if (wallHp <= 0) return;
     const hit = Math.min(wallHp, amount); wallHp -= hit; wallDamage += hit; hitTotal++;
-    if (manual) { state.totalHits++; avatarSwing = 1; playSound(90 + Math.random() * 35, .09); }
-    else playSound(55 + Math.random() * 18, .045, 'triangle');
+    if (manual) { state.totalHits++; triggerAttackAnimation(); playToolSound(); }
+    else { triggerAttackAnimation(); playToolSound(); }
     let left = hit;
     const ordered = [...bricks].filter(b => b.alive).sort((a,b) => Math.hypot(a.x-x,b.y-y)-Math.hypot(b.x-x,b.y-y));
     for (const brick of ordered) {
@@ -102,6 +114,9 @@
     $('#impact-label').textContent = `+${fmt(earned)} FERRAILLE`; $('#impact-label').classList.remove('show'); void $('#impact-label').offsetWidth; $('#impact-label').classList.add('show');
     if (wallHp <= .001) clearWall();
     updateUI(); render();
+  }
+  function triggerAttackAnimation() {
+    avatarSwing = 1;
   }
   function clearWall() {
     wallHp = 0; state.wallsCleared++; state.contract = Math.min(3, state.contract + 1);
@@ -208,17 +223,34 @@
     rect(x+48,y+25,15,11,'#e0a56d'); rect(x+55,y+29,17,8,'#efbb82');
     rect(x+16,y-11,38,34,'#e7ae7e'); rect(x+12,y-15,45,12,'#f0c24f'); rect(x+18,y-21,34,8,'#dca83f');
     rect(x+24,y+1,4,5,'#2c3035'); rect(x+43,y+1,4,5,'#2c3035'); rect(x+29,y+13,15,3,'#a65648');
-    if(avatarSwing>0){ctx.save();ctx.translate(x+57,y+31);ctx.rotate(-.9*avatarSwing);rect(0,0,12,26,'#e49a4f');rect(4,20,13,10,'#e0a56d');ctx.restore();}
+    if(avatarSwing>0){
+      ctx.save();ctx.translate(x+57,y+31);
+      const id=state.equipped;
+      const pose=['sledge','jackhammer','wrecking','crane'].includes(id)?-1.25:-.9;
+      ctx.rotate(pose*avatarSwing);
+      rect(0,0,12,26,'#e49a4f');rect(4,20,13,10,'#e0a56d');
+      drawHandTool(x+10-x-57,y+17-y-31);
+      ctx.restore();
+    }
     else {rect(x+57,y+30,12,24,'#e49a4f');rect(x+58,y+50,14,9,'#e0a56d');drawHandTool(x+67,y+48);}
     rect(x+8,y+73,29,4,'#151a20'); rect(x+38,y+73,29,4,'#151a20');
   }
   function drawHandTool(x,y) {
-    const id=state.equipped;
-    if(id==='fists'){rect(x,y,13,9,'#e3a271');return;}
-    if(id==='spoon'){rect(x+4,y-18,3,19,'#cbd3d4');rect(x+1,y-21,9,6,'#cbd3d4');return;}
-    if(['sledge','jackhammer','dynamite'].includes(id)){rect(x+4,y-24,4,28,'#765438');rect(x-1,y-24,15,8,id==='dynamite'?'#c84f42':'#aeb4ac');return;}
-    if(id==='laser'||id==='meteor'){rect(x-7,y-4,23,8,'#7f66d4');rect(x+14,y-3,7,6,'#d3f06b');return;}
-    rect(x,y-12,15,17,id==='wrecking'?'#777b82':'#dbab56');rect(x+10,y-5,12,3,'#777b82');
+    const id=state.equipped, active=avatarSwing>0;
+    const hit=active ? Math.sin((1-avatarSwing)*Math.PI) : 0;
+    ctx.save();ctx.translate(x,y);ctx.rotate(-hit*.75);
+    if(id==='fists'){rect(-2,-2,16,12,'#e3a271');rect(-5,2,7,6,'#f1b98a');ctx.restore();return;}
+    if(id==='spoon'){rect(3,-28,4,30,'#d7dfdf');rect(-2,-34,14,10,'#b9c6c8');rect(0,-31,10,4,'#edf3ef');ctx.restore();return;}
+    if(id==='helmet'){rect(-2,-6,17,17,'#d8b14b');rect(-5,-2,24,5,'#ece0a5');rect(5,-15,8,13,'#64747b');ctx.restore();return;}
+    if(id==='sledge'){rect(4,-38,6,42,'#7a5538');rect(-8,-40,28,12,'#b7b8a5');rect(-5,-37,22,4,'#e1dfc8');ctx.restore();return;}
+    if(id==='jackhammer'){rect(2,-34,10,40,'#e0a936');rect(-5,-29,24,14,'#c85e3e');rect(5,-47,5,14,'#f0c24f');rect(6,6,3,18,'#7f8a8d');ctx.restore();return;}
+    if(id==='dynamite'){rect(-2,-28,12,26,'#c84f42');rect(-3,-31,14,5,'#e2d19a');rect(10,-28,5,4,'#d69b45');rect(13,-31,3,3-Math.min(hit,1)*1,'#f4dd74');ctx.restore();return;}
+    if(id==='cannon'){rect(-8,-19,30,18,'#4d5a63');rect(14,-15,18,10,'#839097');rect(-10,-10,12,13,'#2f3940');ctx.restore();return;}
+    if(id==='excavator'){rect(-7,-20,22,18,'#d7a62f');rect(11,-13,22,8,'#b28a29');ctx.strokeStyle='#56636a';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(25,-9);ctx.lineTo(38,-25);ctx.stroke();ctx.restore();return;}
+    if(id==='wrecking'){ctx.fillStyle='#656d73';ctx.beginPath();ctx.arc(8,-18,15,0,Math.PI*2);ctx.fill();rect(-2,-37,20,5,'#90999d');ctx.restore();return;}
+    if(id==='crane'){rect(-5,-34,29,12,'#f0ad36');rect(19,-30,21,6,'#6f7d82');ctx.strokeStyle='#b8a33e';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(38,-27);ctx.lineTo(44,8);ctx.stroke();ctx.restore();return;}
+    if(id==='meteor'||id==='laser'){rect(-8,-12,30,14,id==='laser'?'#7f66d4':'#806c54');rect(19,-9,18,8,id==='laser'?'#d3f06b':'#c48b57');if(active){ctx.fillStyle=id==='laser'?'#baff72':'#ffb15b';ctx.fillRect(35,-7,28,5);}ctx.restore();return;}
+    ctx.restore();
   }
   function drawWall() {
     const m=materialFor(state.round);
