@@ -148,6 +148,7 @@
   function renderUI() {
     const material = materialFor(state.round), tool = currentTool();
     $('#coins').textContent = fmt(state.coins); $('#income-rate').textContent = fmt(autoDps() * coinMultiplier());
+    $('#game-coins').textContent = fmt(state.coins); $('#game-income-rate').textContent = fmt(autoDps() * coinMultiplier());
     $('#wall-hp').textContent = fmt(Math.ceil(wallHp)); $('#wall-max').textContent = fmt(wallMax);
     $('#round-number').textContent = String(state.round).padStart(2,'0'); $('#wall-number').textContent = `#${String(state.round).padStart(3,'0')}`;
     $('#best-round').textContent = String(state.bestRound).padStart(2,'0'); $('#material-label').textContent = material.name; $('#material-tag').textContent = material.name;
