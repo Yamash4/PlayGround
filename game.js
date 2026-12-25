@@ -87,7 +87,12 @@
       const take = Math.min(left, brick.hp); brick.hp -= take; left -= take; brick.crack = 1 - brick.hp / brick.maxHp;
       if (brick.hp <= .001) {
         brick.alive = false; state.totalBricks++;
-        debris.push({ x: brick.x + brick.w/2, y: brick.y + brick.h/2, w: brick.w, h: brick.h, vx: (Math.random()-.5)*6 + (brick.x-x)*.009, vy: -2 - Math.random()*5, rot: Math.random()*1.4, vr: (Math.random()-.5)*.18, life: 5 + Math.random()*2, color: materialFor(state.round).color, dark: materialFor(state.round).dark });
+        const mat = materialFor(state.round);
+        for (let shard = 0; shard < 5; shard++) {
+          const size = 7 + Math.random()*9;
+          debris.push({ x: brick.x + brick.w*(.15 + Math.random()*.7), y: brick.y + brick.h*(.15 + Math.random()*.7), w: size, h: size*(.55 + Math.random()*.7), vx: (Math.random()-.5)*7 + (brick.x-x)*.012, vy: -3 - Math.random()*5, rot: Math.random()*1.4, vr: (Math.random()-.5)*.28, life: 2 + Math.random()*1.8, bounced: false, color: shard % 3 ? mat.color : mat.dark, dark: mat.dark });
+        }
+        for (let dust = 0; dust < 7; dust++) sparks.push({ x: brick.x + brick.w/2, y: brick.y + brick.h/2, vx: (Math.random()-.5)*5.5, vy: -1-Math.random()*4, life: .35+Math.random()*.55, dust: true });
       }
     }
     for (let i=0;i<8;i++) sparks.push({x,y,vx:(Math.random()-.5)*6,vy:(Math.random()-.7)*6,life:.25+Math.random()*.3});
@@ -217,10 +222,11 @@
     const m=materialFor(state.round);
     rect(474,151,347,242,'#242d31');
     for(const b of bricks){if(!b.alive)continue;
-      rect(b.x+2,b.y+3,b.w,b.h,'#00000035');rect(b.x,b.y,b.w,b.h,m.color);
-      rect(b.x,b.y,b.w,4,'#ffffff22');rect(b.x,b.y+b.h-4,b.w,4,m.dark);
-      rect(b.x,b.y+4,3,b.h-8,m.dark);rect(b.x+b.w-3,b.y+4,3,b.h-8,m.dark);
-      rect(b.x+8,b.y+10,7,2,'#ffffff1c');rect(b.x+31,b.y+22,10,2,m.dark+'88');
+      rect(b.x+3,b.y+4,b.w,b.h,'#10151a55');rect(b.x,b.y,b.w,b.h,m.color);
+      rect(b.x,b.y,b.w,5,'#ffffff30');rect(b.x,b.y+b.h-5,b.w,5,m.dark);
+      rect(b.x,b.y+5,4,b.h-10,m.dark);rect(b.x+b.w-4,b.y+5,4,b.h-10,'#00000022');
+      rect(b.x+7,b.y+9,12,3,'#ffffff1c');rect(b.x+29,b.y+20,9,3,m.dark+'88');
+      rect(b.x+20,b.y+15,3,3,m.dark+'55');
       if(b.crack>.16){ctx.strokeStyle='#382e2c';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(b.x+18,b.y+7);ctx.lineTo(b.x+22,b.y+15);ctx.lineTo(b.x+16,b.y+21);ctx.lineTo(b.x+25,b.y+27);ctx.stroke();}
     }
     rect(454,393,390,15,'#6f6654');rect(454,408,390,5,'#b9a37a');rect(455,413,391,40,'#655f52');rect(475,419,365,4,'#87795f');
@@ -238,7 +244,7 @@
   }
   function drawDebris() {
     for(const d of debris){ctx.save();ctx.translate(d.x,d.y);ctx.rotate(d.rot);rect(-d.w/2,-d.h/2,d.w,d.h,d.color);rect(-d.w/2,-d.h/2,d.w,4,'#ffffff26');rect(-d.w/2,d.h/2-4,d.w,4,d.dark);ctx.restore();}
-    for(const p of sparks)rect(p.x,p.y,4,4,'#f5d37b');
+    for(const p of sparks){if(p.dust){ctx.globalAlpha=Math.min(1,p.life*1.5);rect(p.x,p.y,8,6,'#d8ccb0');rect(p.x+5,p.y-3,5,5,'#a99f87');ctx.globalAlpha=1;}else rect(p.x,p.y,4,4,'#f5d37b');}
   }
   function render() {
     if(!ctx || !canvas.width)return;
