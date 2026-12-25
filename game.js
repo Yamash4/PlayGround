@@ -1,0 +1,287 @@
+(() => {
+  'use strict';
+  const $ = (s) => document.querySelector(s);
+  const MATERIALS = [
+    { at: 1, name: 'Brique tendre', next: 'Béton armé', color: '#bd7050', dark: '#814638', toughness: 1 },
+    { at: 5, name: 'Béton armé', next: 'Acier riveté', color: '#89969a', dark: '#596568', toughness: 1.7 },
+    { at: 10, name: 'Acier riveté', next: 'Obsidienne', color: '#85809b', dark: '#514e65', toughness: 2.9 },
+    { at: 16, name: 'Obsidienne', next: 'Titane cosmique', color: '#a177b9', dark: '#614d75', toughness: 5.2 },
+    { at: 23, name: 'Titane cosmique', next: 'Mur dimensionnel', color: '#6bb9c2', dark: '#38747e', toughness: 9.5 },
+    { at: 31, name: 'Mur dimensionnel', next: 'Le mur final', color: '#dc8c59', dark: '#915438', toughness: 18 }
+  ];
+  const TOOLS = [
+    { id: 'fists', name: 'Poings nus', icon: '✊', cost: 0, dmg: 1, dps: 0, desc: 'Le courage compense le manque de gants.' },
+    { id: 'spoon', name: 'Cuillère', icon: '🥄', cost: 14, dmg: 3, dps: 0, desc: 'Pas conçue pour ça. C’est parfait.' },
+    { id: 'helmet', name: 'Casque bélier', icon: '⛑️', cost: 55, dmg: 7, dps: 0.6, desc: 'Tête dure, mur bientôt mou.' },
+    { id: 'sledge', name: 'Masse géante', icon: '🔨', cost: 180, dmg: 22, dps: 2, desc: 'La vieille école, en beaucoup trop lourd.' },
+    { id: 'jackhammer', name: 'Marteau-piqueur', icon: '⚙️', cost: 620, dmg: 58, dps: 12, desc: 'Ça vibre jusque dans les chaussettes.' },
+    { id: 'dynamite', name: 'Dynamite', icon: '🧨', cost: 2100, dmg: 170, dps: 38, desc: 'Une petite mèche, un grand sourire.' },
+    { id: 'cannon', name: 'Canon à briques', icon: '💥', cost: 7200, dmg: 510, dps: 135, desc: 'Il tire des boulets. De briques.' },
+    { id: 'excavator', name: 'Mini-pelleteuse', icon: '🚜', cost: 25000, dmg: 1550, dps: 440, desc: 'Le bras mécanique ne connaît pas la fatigue.' },
+    { id: 'wrecking', name: 'Boule de démolition', icon: '🔩', cost: 90000, dmg: 4800, dps: 1600, desc: 'Swingue, swingue, tout s’écroule.' },
+    { id: 'crane', name: 'Grue colossale', icon: '🏗️', cost: 360000, dmg: 16500, dps: 5800, desc: 'Une grue. Une chaîne. Plus de mur.' },
+    { id: 'meteor', name: 'Météorite privée', icon: '☄️', cost: 1800000, dmg: 72000, dps: 26000, desc: 'Livraison express depuis l’espace.' },
+    { id: 'laser', name: 'Rayon déconstructeur', icon: '🌠', cost: 9000000, dmg: 360000, dps: 145000, desc: 'Le mur a été désinstallé.' }
+  ];
+  const TALENTS = [
+    { id: 'might', name: 'Bras de démolisseur', icon: '✊', desc: '+20% de dégâts par niveau.', cost: 35, max: 10 },
+    { id: 'salvage', name: 'Œil de récupérateur', icon: '◈', desc: '+18% de ferraille gagnée.', cost: 45, max: 10 },
+    { id: 'rhythm', name: 'Bon tempo', icon: '↯', desc: '+15% de vitesse automatique.', cost: 60, max: 8 },
+    { id: 'lucky', name: 'Coup de bol', icon: '✧', desc: '+2% de chance de coup critique.', cost: 85, max: 10 }
+  ];
+  const PERKS = [
+    { id: 'legacyMight', name: 'Bras légendaires', icon: '✊', desc: '+12% de dégâts de départ par rang.', cost: 2, max: 10 },
+    { id: 'legacyCoins', name: 'Contrats hérités', icon: '◈', desc: '+15% de ferraille permanente par rang.', cost: 3, max: 10 },
+    { id: 'legacyStart', name: 'Caisse à outils', icon: '▦', desc: 'Départ avec +1 outil déjà débloqué.', cost: 5, max: 5 }
+  ];
+  const defaults = () => ({ round: 1, coins: 0, owned: ['fists'], equipped: 'fists', talents: { might: 0, salvage: 0, rhythm: 0, lucky: 0 }, tokens: 0, perks: { legacyMight: 0, legacyCoins: 0, legacyStart: 0 }, profession: 'demolisseur', bestRound: 1, totalHits: 0, totalBricks: 0, wallsCleared: 0, contract: 0, sound: true });
+  let state = defaults();
+  try { const saved = JSON.parse(localStorage.getItem('brique-par-brique-v1')); if (saved) state = { ...defaults(), ...saved, talents: { ...defaults().talents, ...saved.talents }, perks: { ...defaults().perks, ...saved.perks } }; } catch (_) {}
+  let wallMax = 12, wallHp = 12, wallDamage = 0, lastTime = 0, autoTick = 0, toastTimer, audioCtx;
+  let bricks = [], debris = [], sparks = [], avatarSwing = 0, ballSwing = 0, hitTotal = 0;
+  const canvas = $('#game-canvas'); const ctx = canvas.getContext('2d');
+  const materialFor = (round) => [...MATERIALS].reverse().find(m => round >= m.at) || MATERIALS[0];
+  const fmt = n => {
+    if (n >= 1e9) return (n / 1e9).toFixed(1).replace(/\.0$/, '') + 'B';
+    if (n >= 1e6) return (n / 1e6).toFixed(1).replace(/\.0$/, '') + 'M';
+    if (n >= 1e4) return (n / 1e3).toFixed(1).replace(/\.0$/, '') + 'k';
+    return Math.floor(n).toLocaleString('fr-FR');
+  };
+  const currentTool = () => TOOLS.find(t => t.id === state.equipped) || TOOLS[0];
+  const professionMultiplier = () => state.profession === 'demolisseur' ? 1.2 : 1;
+  const damageMultiplier = () => professionMultiplier() * (1 + state.talents.might * .2) * (1 + state.perks.legacyMight * .12);
+  const coinMultiplier = () => (state.profession === 'ingenieur' ? 1.2 : 1) * (1 + state.talents.salvage * .18) * (1 + state.perks.legacyCoins * .15);
+  const tokenMultiplier = () => state.profession === 'geologue' ? 1.2 : 1;
+  const hitDamage = () => currentTool().dmg * damageMultiplier();
+  const autoDps = () => currentTool().dps * damageMultiplier() * (1 + state.talents.rhythm * .15);
+  const getRank = () => state.round >= 25 ? 'LÉGENDE DU BÉTON' : state.round >= 16 ? 'MAÎTRE D’ŒUVRE' : state.round >= 10 ? 'CHEF DE CHANTIER' : state.round >= 5 ? 'CONTREMAÎTRE' : state.round >= 2 ? 'OUVRIER QUALIFIÉ' : 'APPRENTI';
+  function initWall() {
+    const material = materialFor(state.round);
+    wallMax = Math.max(12, Math.round(12 * Math.pow(1.34, state.round - 1) * material.toughness));
+    wallHp = wallMax; wallDamage = 0;
+    const count = Math.min(30, Math.max(12, Math.ceil(wallMax / Math.max(1, Math.ceil(wallMax / 24)))));
+    bricks = [];
+    const cols = 6, rows = Math.ceil(count / cols);
+    for (let i = 0; i < count; i++) {
+      const row = Math.floor(i / cols), col = i % cols;
+      const stagger = row % 2 ? 0 : 0;
+      bricks.push({ id: i, x: 485 + col * 55 + stagger, y: 172 + row * 37, w: 51, h: 33, hp: wallMax / count, maxHp: wallMax / count, alive: true, crack: 0 });
+    }
+    render();
+  }
+  function save() { try { localStorage.setItem('brique-par-brique-v1', JSON.stringify(state)); } catch (_) {} }
+  function notify(message) { const el = $('#toast'); el.textContent = message; el.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 1700); }
+  function playSound(freq = 110, duration = .08, type = 'square') {
+    if (!state.sound) return;
+    try { audioCtx ||= new (window.AudioContext || window.webkitAudioContext)(); const o = audioCtx.createOscillator(), g = audioCtx.createGain(); o.type = type; o.frequency.value = freq; g.gain.value = .045; g.gain.exponentialRampToValueAtTime(.001, audioCtx.currentTime + duration); o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + duration); } catch (_) {}
+  }
+  function damageWall(amount, manual = false, x = 680, y = 290) {
+    if (wallHp <= 0) return;
+    const hit = Math.min(wallHp, amount); wallHp -= hit; wallDamage += hit; hitTotal++;
+    if (manual) { state.totalHits++; avatarSwing = 1; playSound(90 + Math.random() * 35, .09); }
+    else playSound(55 + Math.random() * 18, .045, 'triangle');
+    let left = hit;
+    const ordered = [...bricks].filter(b => b.alive).sort((a,b) => Math.hypot(a.x-x,b.y-y)-Math.hypot(b.x-x,b.y-y));
+    for (const brick of ordered) {
+      if (left <= 0) break;
+      const take = Math.min(left, brick.hp); brick.hp -= take; left -= take; brick.crack = 1 - brick.hp / brick.maxHp;
+      if (brick.hp <= .001) {
+        brick.alive = false; state.totalBricks++;
+        debris.push({ x: brick.x + brick.w/2, y: brick.y + brick.h/2, w: brick.w, h: brick.h, vx: (Math.random()-.5)*6 + (brick.x-x)*.009, vy: -2 - Math.random()*5, rot: Math.random()*1.4, vr: (Math.random()-.5)*.18, life: 5 + Math.random()*2, color: materialFor(state.round).color, dark: materialFor(state.round).dark });
+      }
+    }
+    for (let i=0;i<8;i++) sparks.push({x,y,vx:(Math.random()-.5)*6,vy:(Math.random()-.7)*6,life:.25+Math.random()*.3});
+    const earned = Math.max(.25, hit) * coinMultiplier() * (materialFor(state.round).toughness > 1 ? Math.sqrt(materialFor(state.round).toughness) : 1);
+    state.coins += earned;
+    $('#impact-label').textContent = `+${fmt(earned)} FERRAILLE`; $('#impact-label').classList.remove('show'); void $('#impact-label').offsetWidth; $('#impact-label').classList.add('show');
+    if (wallHp <= .001) clearWall();
+    updateUI(); render();
+  }
+  function clearWall() {
+    wallHp = 0; state.wallsCleared++; state.contract = Math.min(3, state.contract + 1);
+    const reward = Math.round((12 + state.round * 4) * coinMultiplier()); state.coins += reward;
+    playSound(340, .22, 'triangle');
+    notify(`MUR DÉMOLI ! +${fmt(reward)} ferraille`);
+    state.round++; state.bestRound = Math.max(state.bestRound, state.round); initWall();
+  }
+  function smash() {
+    const chance = Math.min(.35, state.talents.lucky * .02);
+    const crit = Math.random() < chance;
+    const damage = hitDamage() * (crit ? 3 : 1);
+    damageWall(damage, true, 700 + (Math.random()-.5)*100, 300 + (Math.random()-.5)*60);
+    if (crit) notify('COUP CRITIQUE ! ×3 dégâts');
+    const btn = $('#smash-button'); btn.classList.add('punch'); setTimeout(() => btn.classList.remove('punch'), 100);
+    if (hitDamage() > 6) { for(let i=0;i<4;i++) debris.push({x:700,y:300,w:6,h:6,vx:(Math.random()-.5)*8,vy:-3-Math.random()*4,rot:0,vr:.12,life:1.4,color:'#f3c06e',dark:'#b77542'}); }
+  }
+  function buyTool(id) {
+    const tool = TOOLS.find(t => t.id === id); if (!tool) return;
+    if (state.owned.includes(id)) { state.equipped = id; notify(`${tool.name} équipé !`); }
+    else if (state.coins >= tool.cost) { state.coins -= tool.cost; state.owned.push(id); state.equipped = id; notify(`${tool.name} débloqué !`); }
+    else { notify(`Il te manque ${fmt(tool.cost - state.coins)} ferraille.`); return; }
+    playSound(400,.07,'triangle'); save(); renderAll();
+  }
+  function talentCost(talent) { return Math.ceil(talent.cost * Math.pow(1.72, state.talents[talent.id])); }
+  function buyTalent(id) {
+    const t = TALENTS.find(x=>x.id===id), level = state.talents[id]; if (!t || level >= t.max) return;
+    const cost = talentCost(t); if (state.coins < cost) { notify('Pas assez de ferraille pour ce talent.'); return; }
+    state.coins -= cost; state.talents[id]++; save(); playSound(440,.08,'triangle'); renderAll();
+  }
+  function ascendTokens() { return Math.floor(Math.pow(Math.max(0, state.round - 1), 1.18) / 2) * tokenMultiplier(); }
+  function ascend() {
+    const tokens = Math.floor(ascendTokens()); if (state.round < 10 || tokens < 1) return;
+    const profession = state.profession; const keep = { tokens: state.tokens + tokens, perks: state.perks, profession, bestRound: state.bestRound, sound: state.sound };
+    state = { ...defaults(), ...keep, owned: ['fists'], round: 1, coins: 0, talents: { might:0, salvage:0, rhythm:0, lucky:0 }, totalHits: 0, totalBricks: 0, wallsCleared: 0, contract: 0 };
+    const extraTools = Math.min(state.perks.legacyStart, TOOLS.length-1); for (let i=1;i<=extraTools;i++) state.owned.push(TOOLS[i].id);
+    state.equipped = extraTools ? TOOLS[extraTools].id : 'fists';
+    initWall(); save(); renderAll(); notify(`ASCENSION ! +${tokens} jetons permanents`); playSound(560,.25,'triangle');
+  }
+  function buyPerk(id) {
+    const perk = PERKS.find(p=>p.id===id), level=state.perks[id]; if(!perk || level>=perk.max) return;
+    const cost = perk.cost * (level + 1); if(state.tokens < cost) { notify('Pas assez de jetons d’ascension.'); return; }
+    state.tokens -= cost; state.perks[id]++; save(); renderAll(); notify(`${perk.name} amélioré !`);
+  }
+  function renderUI() {
+    const material = materialFor(state.round), tool = currentTool();
+    $('#coins').textContent = fmt(state.coins); $('#income-rate').textContent = fmt(autoDps() * coinMultiplier());
+    $('#wall-hp').textContent = fmt(Math.ceil(wallHp)); $('#wall-max').textContent = fmt(wallMax);
+    $('#round-number').textContent = String(state.round).padStart(2,'0'); $('#wall-number').textContent = `#${String(state.round).padStart(3,'0')}`;
+    $('#best-round').textContent = String(state.bestRound).padStart(2,'0'); $('#material-label').textContent = material.name; $('#material-tag').textContent = material.name;
+    $('#rank-name').textContent = getRank(); $('#rank-level').textContent = String(Math.min(99,state.round)).padStart(2,'0');
+    $('#tool-emoji').textContent = tool.icon; $('#tool-name').textContent = tool.name; $('#tool-power').textContent = `${fmt(hitDamage())} dégâts / coup${autoDps() ? ` · ${fmt(autoDps())}/s auto` : ''}`;
+    const pct = wallMax ? Math.round(100 * (wallMax-wallHp)/wallMax) : 0;
+    $('#health-bar').style.width = `${Math.max(0,100-pct)}%`; $('#round-progress').style.width = `${pct}%`; $('#progress-pct').textContent = `${pct}%`; $('#progress-damage').textContent = `${pct}%`;
+    $('#progress-copy').textContent = `${fmt(Math.ceil(wallHp))} ${Math.ceil(wallHp) === 1 ? 'brique à casser' : 'briques à casser'}`;
+    const next = MATERIALS.find(m=>m.at>state.round) || {name:'Le mur final'}; $('#next-material').textContent = next.name;
+    $('#hits-count').textContent = fmt(state.totalHits); $('#bricks-count').textContent = fmt(state.totalBricks); $('#dps-count').textContent = fmt(autoDps());
+    $('#contract-count').textContent = `${state.contract}/3`; $('#contract-bar').style.width = `${state.contract/3*100}%`;
+    $('#contract-reward').textContent = fmt(Math.round(40*coinMultiplier())); $('#tools-count').textContent = state.owned.length;
+    $('#token-count').textContent = fmt(state.tokens); $('#talent-points').textContent = fmt(state.coins);
+    $('#token-preview').textContent = fmt(Math.floor(ascendTokens()));
+    $('#ascend-button').disabled = state.round < 10 || ascendTokens() < 1;
+    $('#ascension-condition').textContent = state.round < 10 ? `Atteins le mur 10 (mur actuel ${state.round})` : `${fmt(ascendTokens())} jetons · tu recommenceras au mur 1`;
+    $('#profession-select').value = state.profession;
+    const tips = ['Chaque mur est plus coriace que le précédent. Améliore ton matos !','Un bon coup au bon endroit… et quelques briques s’envolent.','Les talents renforcent aussi tes outils automatiques.','L’ascension efface le chantier, pas ton héritage.'];
+    $('#tip-text').textContent = tips[Math.floor((state.round-1)/4)%tips.length];
+    $('#sound-toggle').textContent = state.sound ? '♫' : '♪';
+  }
+  function renderTools() {
+    $('#tool-list').innerHTML = TOOLS.map((tool,i)=>{
+      const owned=state.owned.includes(tool.id), equipped=state.equipped===tool.id, affordable=state.coins>=tool.cost;
+      return `<article class="tool-card ${equipped?'equipped':''} ${!owned&&!affordable?'locked':''}"><span class="tool-tier">T${String(i+1).padStart(2,'0')}</span><div class="tool-art">${tool.icon}</div><b class="tool-label">${tool.name}</b><span class="tool-desc">${tool.desc}</span><span class="tool-stat">${fmt(tool.dmg)} / coup${tool.dps?` · ${fmt(tool.dps)}/s`:''}</span><button class="${!owned?'buy':''}" data-tool="${tool.id}" ${equipped?'disabled':''}>${equipped?'ÉQUIPÉ':owned?'ÉQUIPER':`◈ ${fmt(tool.cost)}`}</button></article>`;
+    }).join('');
+    $('#tool-list').querySelectorAll('[data-tool]').forEach(b=>b.addEventListener('click',()=>buyTool(b.dataset.tool)));
+  }
+  function renderTalents() {
+    $('#talent-grid').innerHTML = TALENTS.map(t=>{
+      const level=state.talents[t.id], cost=talentCost(t), max=level>=t.max;
+      return `<article class="talent-card"><h3>${t.icon} ${t.name}<span class="talent-level">${level}/${t.max}</span></h3><p>${t.desc}</p><button data-talent="${t.id}" ${max||state.coins<cost?'disabled':''}>${max?'MAXIMUM':`AMÉLIORER · ◈ ${fmt(cost)}`}</button></article>`;
+    }).join('');
+    $('#talent-grid').querySelectorAll('[data-talent]').forEach(b=>b.addEventListener('click',()=>buyTalent(b.dataset.talent)));
+  }
+  function renderPerks() {
+    $('#permanent-grid').innerHTML=PERKS.map(p=>{
+      const level=state.perks[p.id], cost=p.cost*(level+1), max=level>=p.max;
+      return `<article class="permanent-card"><b>${p.icon} ${p.name} <span class="talent-level">${level}/${p.max}</span></b><p>${p.desc}</p><button data-perk="${p.id}" ${max||state.tokens<cost?'disabled':''}>${max?'MAX':`✧ ${cost} JETON${cost>1?'S':''}`}</button></article>`;
+    }).join('');
+    $('#permanent-grid').querySelectorAll('[data-perk]').forEach(b=>b.addEventListener('click',()=>buyPerk(b.dataset.perk)));
+  }
+  function renderAll() { renderUI(); renderTools(); renderTalents(); renderPerks(); }
+
+  function resizeCanvas() {
+    const rect=canvas.getBoundingClientRect(), dpr=Math.min(window.devicePixelRatio||1,2);
+    canvas.width=Math.max(1,Math.round(rect.width*dpr)); canvas.height=Math.max(1,Math.round(rect.height*dpr));
+    ctx.setTransform(canvas.width/960,0,0,canvas.height/540,0,0); render();
+  }
+  function rect(x,y,w,h,color) { ctx.fillStyle=color; ctx.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h)); }
+  function drawWorker() {
+    const bob=avatarSwing>0?Math.sin((1-avatarSwing)*Math.PI)*-5:0, x=235, y=366+bob;
+    rect(x+8,y+68,25,10,'#28313a'); rect(x+38,y+68,25,10,'#28313a');
+    rect(x+12,y+47,18,24,'#345b6a'); rect(x+38,y+47,18,24,'#345b6a'); rect(x+9,y+42,51,31,'#347a70');
+    rect(x+29,y+43,8,26,'#f1b84f'); rect(x+6,y+19,57,28,'#e48743'); rect(x+12,y+22,45,27,'#e49a4f');
+    rect(x+48,y+25,15,11,'#e0a56d'); rect(x+55,y+29,17,8,'#efbb82');
+    rect(x+16,y-11,38,34,'#e7ae7e'); rect(x+12,y-15,45,12,'#f0c24f'); rect(x+18,y-21,34,8,'#dca83f');
+    rect(x+24,y+1,4,5,'#2c3035'); rect(x+43,y+1,4,5,'#2c3035'); rect(x+29,y+13,15,3,'#a65648');
+    if(avatarSwing>0){ctx.save();ctx.translate(x+57,y+31);ctx.rotate(-.9*avatarSwing);rect(0,0,12,26,'#e49a4f');rect(4,20,13,10,'#e0a56d');ctx.restore();}
+    else {rect(x+57,y+30,12,24,'#e49a4f');rect(x+58,y+50,14,9,'#e0a56d');drawHandTool(x+67,y+48);}
+    rect(x+8,y+73,29,4,'#151a20'); rect(x+38,y+73,29,4,'#151a20');
+  }
+  function drawHandTool(x,y) {
+    const id=state.equipped;
+    if(id==='fists'){rect(x,y,13,9,'#e3a271');return;}
+    if(id==='spoon'){rect(x+4,y-18,3,19,'#cbd3d4');rect(x+1,y-21,9,6,'#cbd3d4');return;}
+    if(['sledge','jackhammer','dynamite'].includes(id)){rect(x+4,y-24,4,28,'#765438');rect(x-1,y-24,15,8,id==='dynamite'?'#c84f42':'#aeb4ac');return;}
+    if(id==='laser'||id==='meteor'){rect(x-7,y-4,23,8,'#7f66d4');rect(x+14,y-3,7,6,'#d3f06b');return;}
+    rect(x,y-12,15,17,id==='wrecking'?'#777b82':'#dbab56');rect(x+10,y-5,12,3,'#777b82');
+  }
+  function drawWall() {
+    const m=materialFor(state.round);
+    rect(474,151,347,242,'#242d31');
+    for(const b of bricks){if(!b.alive)continue;
+      rect(b.x+2,b.y+3,b.w,b.h,'#00000035');rect(b.x,b.y,b.w,b.h,m.color);
+      rect(b.x,b.y,b.w,4,'#ffffff22');rect(b.x,b.y+b.h-4,b.w,4,m.dark);
+      rect(b.x,b.y+4,3,b.h-8,m.dark);rect(b.x+b.w-3,b.y+4,3,b.h-8,m.dark);
+      rect(b.x+8,b.y+10,7,2,'#ffffff1c');rect(b.x+31,b.y+22,10,2,m.dark+'88');
+      if(b.crack>.16){ctx.strokeStyle='#382e2c';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(b.x+18,b.y+7);ctx.lineTo(b.x+22,b.y+15);ctx.lineTo(b.x+16,b.y+21);ctx.lineTo(b.x+25,b.y+27);ctx.stroke();}
+    }
+    rect(454,393,390,15,'#6f6654');rect(454,408,390,5,'#b9a37a');rect(455,413,391,40,'#655f52');rect(475,419,365,4,'#87795f');
+    rect(166,434,92,9,'#96846a');rect(183,427,37,7,'#b87851');rect(206,431,27,5,'#8d513b');
+    rect(832,413,12,18,'#f0a146');rect(828,430,21,4,'#29323a');rect(836,417,5,5,'#fff0bd');
+  }
+  function drawWreckingBall() {
+    if(!['wrecking','crane'].includes(state.equipped))return;
+    const swing=avatarSwing>0?Math.sin((1-avatarSwing)*Math.PI):Math.sin(performance.now()/900);
+    const bx=670+swing*120, by=150+Math.abs(swing)*100;
+    rect(851,54,92,9,'#4a5660');rect(927,55,10,111,'#4a5660');rect(926,158,7,5,'#d6b15b');
+    ctx.strokeStyle='#353d45';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(931,160);ctx.lineTo(bx,by);ctx.stroke();
+    ctx.fillStyle='#646c73';ctx.beginPath();ctx.arc(bx,by+18,28,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#889097';ctx.fillRect(bx-16,by+4,21,6);ctx.fillStyle='#444c53';ctx.fillRect(bx+8,by+22,11,5);
+  }
+  function drawDebris() {
+    for(const d of debris){ctx.save();ctx.translate(d.x,d.y);ctx.rotate(d.rot);rect(-d.w/2,-d.h/2,d.w,d.h,d.color);rect(-d.w/2,-d.h/2,d.w,4,'#ffffff26');rect(-d.w/2,d.h/2-4,d.w,4,d.dark);ctx.restore();}
+    for(const p of sparks)rect(p.x,p.y,4,4,'#f5d37b');
+  }
+  function render() {
+    if(!ctx || !canvas.width)return;
+    ctx.setTransform(canvas.width/960,0,0,canvas.height/540,0,0); ctx.clearRect(0,0,960,540);
+    rect(0,411,960,129,'#827d69');rect(0,411,960,6,'#c0ac83');rect(0,417,960,9,'#a89b7b');
+    for(let i=0;i<18;i++)rect(i*61+((i%3)*8),439+(i%4)*21,30+(i%3)*9,3,'#6f6e60');
+    rect(0,507,960,33,'#545c58');for(let i=0;i<4;i++)rect(35+i*115,506,70,4,'#e4c75d');
+    drawWall();drawWreckingBall();drawWorker();drawDebris();
+    ctx.fillStyle='#fff';ctx.font='bold 15px monospace';ctx.fillText(`${fmt(Math.ceil(wallHp))} HP`,690,137);
+  }
+  function frame(time) {
+    const dt=Math.min(.05,(time-lastTime)/1000||0); lastTime=time;
+    if(avatarSwing>0)avatarSwing=Math.max(0,avatarSwing-dt*4.4);
+    for(let i=debris.length-1;i>=0;i--){const d=debris[i];d.x+=d.vx;d.y+=d.vy;d.vy+=.28;d.rot+=d.vr;d.life-=dt;if(d.y>434){d.y=434;d.vy*=-.32;d.vx*=.72;}if(d.life<=0)debris.splice(i,1);}
+    for(let i=sparks.length-1;i>=0;i--){const p=sparks[i];p.x+=p.vx;p.y+=p.vy;p.vy+=.2;p.life-=dt;if(p.life<=0)sparks.splice(i,1);}
+    if(autoDps()>0&&wallHp>0){autoTick+=dt;if(autoTick>=.34){avatarSwing=.62;damageWall(autoDps()*autoTick,false,710,300);autoTick=0;}}
+    render();requestAnimationFrame(frame);
+  }
+  $('#smash-button').addEventListener('click',smash);
+  canvas.addEventListener('pointerdown',e=>{e.preventDefault();const r=canvas.getBoundingClientRect();smashAt((e.clientX-r.left)/r.width*960,(e.clientY-r.top)/r.height*540);});
+  function smashAt(x,y){const chance=Math.min(.35,state.talents.lucky*.02),crit=Math.random()<chance;damageWall(hitDamage()*(crit?3:1),true,x,y);if(crit)notify('COUP CRITIQUE ! ×3 dégâts');const btn=$('#smash-button');btn.classList.add('punch');setTimeout(()=>btn.classList.remove('punch'),100);}
+  // The button and keyboard share the same satisfying manual hit.
+  $('#smash-button').removeEventListener('click',smash);
+  $('#smash-button').addEventListener('click',()=>smashAt(700+(Math.random()-.5)*100,300+(Math.random()-.5)*60));
+  window.addEventListener('keydown',e=>{if((e.code==='Space'||e.code==='Enter')&&!['BUTTON','SELECT'].includes(document.activeElement.tagName)){e.preventDefault();smashAt(700+(Math.random()-.5)*100,300+(Math.random()-.5)*60);}});
+  document.querySelectorAll('.tab').forEach(tab=>tab.addEventListener('click',()=>{
+    document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t===tab));
+    document.querySelectorAll('.tab-content').forEach(p=>p.classList.add('hidden'));
+    $(`#${tab.dataset.tab}-tab`).classList.remove('hidden');
+  }));
+  $('#profession-select').addEventListener('change',e=>{state.profession=e.target.value;save();renderAll();notify(`${e.target.options[e.target.selectedIndex].text.split(' ·')[0]} sélectionné`);});
+  $('#ascend-button').addEventListener('click',()=>{
+    if(state.round<10)return;
+    if(window.confirm(`Ascensionner maintenant pour ${fmt(Math.floor(ascendTokens()))} jetons ? Ta ferraille, tes outils et tes talents de carrière seront réinitialisés.`))ascend();
+  });
+  $('#sound-toggle').addEventListener('click',()=>{state.sound=!state.sound;save();renderUI();});
+  $('#reset-button').addEventListener('click',()=>{
+    if(window.confirm('Effacer toute la sauvegarde, y compris les jetons et améliorations permanentes ?')){localStorage.removeItem('brique-par-brique-v1');state=defaults();initWall();save();renderAll();notify('Nouvelle partie. Bon courage !');}
+  });
+  canvas.addEventListener('contextmenu',e=>e.preventDefault());
+  window.addEventListener('resize',resizeCanvas);
+  // Keep earned currency and career progress safe without requiring a page exit.
+  setInterval(save,5000);
+  initWall();renderAll();resizeCanvas();requestAnimationFrame(frame);
+})();
+

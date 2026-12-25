@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#11151b">
+  <title>BRIQUE PAR BRIQUE — La grande démolition</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="Brique par brique"><span class="brand-mark">▦</span><span>BRIQUE<span class="brand-dim"> PAR</span> BRIQUE</span></a>
+      <div class="season"><span class="live-dot"></span> CHANTIER EN COURS <span class="season-divider">/</span> SECTEUR 01</div>
+      <div class="top-right"><span class="save-state"><span class="save-dot"></span> SAUVEGARDÉ</span><button class="icon-button" id="sound-toggle" aria-label="Activer ou couper le son">♫</button></div>
+    </header>
+
+    <main>
+      <section class="hero-row">
+        <div><div class="eyebrow"><span class="eyebrow-line"></span> SIMULATEUR DE DÉMOLITION INCRÉMENTAL</div><h1>Fais tomber <span>les murs.</span></h1></div>
+        <div class="rank-chip"><span class="rank-icon">✦</span><span><small>RANG DE CHANTIER</small><b id="rank-name">APPRENTI</b></span><span class="rank-level" id="rank-level">01</span></div>
+      </section>
+
+      <section class="stats-row" aria-label="Statistiques">
+        <article class="stat-card"><span class="stat-icon coins-icon">◈</span><div><small>FERRAILLE</small><strong id="coins">0</strong></div><span class="stat-note">+<b id="income-rate">0</b> /s</span></article>
+        <article class="stat-card"><span class="stat-icon brick-icon">▦</span><div><small>MUR EN COURS</small><strong><span id="wall-hp">12</span><i> / <span id="wall-max">12</span></i></strong></div><span class="stat-note" id="material-label">Brique tendre</span></article>
+        <article class="stat-card"><span class="stat-icon round-icon">↗</span><div><small>MANCHE</small><strong id="round-number">01</strong></div><span class="stat-note">record <b id="best-round">01</b></span></article>
+      </section>
+
+      <div class="main-grid">
+        <section class="worksite panel">
+          <div class="panel-top"><div><span class="panel-kicker">ZONE DE TRAVAUX</span><h2>Mur <span id="wall-number">#001</span></h2></div><div class="material-tag"><span class="material-dot"></span><span id="material-tag">Brique tendre</span></div></div>
+          <div class="scene-wrap">
+            <div class="scene-sky"><span class="sun"></span><span class="cloud cloud-a"></span><span class="cloud cloud-b"></span><div class="skyline"></div></div>
+            <canvas id="game-canvas" aria-label="Zone de démolition interactive"></canvas>
+            <div class="scene-vignette"></div><div class="wall-health"><span>INTÉGRITÉ DU MUR</span><div class="health-track"><i id="health-bar"></i></div></div>
+            <div class="impact-label" id="impact-label">+1 FERRAILLE</div>
+          </div>
+          <div class="worksite-bottom"><div class="tool-current"><div class="tool-emoji" id="tool-emoji">✊</div><div><small>OUTIL ÉQUIPÉ</small><b id="tool-name">Poings nus</b><span id="tool-power">1 dégât / coup</span></div></div><button class="smash-button" id="smash-button"><span class="smash-icon">✦</span><span><b>FRACASSER</b><small id="smash-hint">Clique aussi sur le mur · Espace</small></span><kbd>⏎</kbd></button></div>
+        </section>
+
+        <aside class="side-column">
+          <section class="panel progression-panel">
+            <div class="panel-top compact"><div><span class="panel-kicker">TON PARCOURS</span><h2>Progression</h2></div><span class="mini-badge" id="progress-pct">0%</span></div>
+            <div class="progress-track"><i id="round-progress"></i></div>
+            <div class="progress-copy"><span id="progress-copy">12 briques à casser</span><span id="progress-damage">0%</span></div>
+            <div class="next-material"><span class="next-icon">⌁</span><div><small>PROCHAIN MATÉRIAU</small><b id="next-material">Béton armé</b></div><span class="lock-icon">⌑</span></div>
+            <div class="divider"></div>
+            <div class="stats-mini"><div><span>COUPS PORTÉS</span><b id="hits-count">0</b></div><div><span>BRIQUES CASSÉES</span><b id="bricks-count">0</b></div><div><span>DÉGÂTS / SEC</span><b id="dps-count">0</b></div></div>
+          </section>
+          <section class="contract-card"><div class="contract-top"><span>CONTRAT DU JOUR</span><span class="contract-star">✦</span></div><b>Ça va faire un trou.</b><p>Casse 3 murs pour gagner un bonus de ferraille.</p><div class="contract-foot"><div class="contract-progress"><i id="contract-bar"></i></div><span id="contract-count">0/3</span><span class="contract-reward">+<b id="contract-reward">40</b> ◈</span></div></section>
+          <div class="tip-line"><span>✳</span><span id="tip-text">Chaque mur est plus coriace que le précédent. Améliore ton matos !</span></div>
+        </aside>
+      </div>
+
+      <section class="management panel">
+        <div class="section-heading"><div><span class="panel-kicker">LE BUREAU DU CHEF</span><h2>Fais grandir ton chantier</h2></div><div class="tab-list" role="tablist"><button class="tab active" data-tab="tools">OUTILS <span id="tools-count">1</span></button><button class="tab" data-tab="talents">TALENTS <span>✦</span></button><button class="tab" data-tab="prestige">ASCENSION <span id="token-count">0</span></button></div></div>
+        <div class="tab-content" id="tools-tab"><div class="tool-list" id="tool-list"></div></div>
+        <div class="tab-content hidden" id="talents-tab"><div class="talent-heading"><p>Des améliorations permanentes pour cette carrière. Coût en ferraille.</p><span>POINTS DISPONIBLES <b id="talent-points">0</b></span></div><div class="talent-grid" id="talent-grid"></div></div>
+        <div class="tab-content hidden" id="prestige-tab"><div class="prestige-layout"><div class="prestige-copy"><span class="ascension-emblem">✧</span><div><span class="panel-kicker">TOUT RASER. REPARTIR PLUS FORT.</span><h3>La prochaine vie t'attend.</h3><p>Les murs finiront par devenir impossibles à percer. L'ascension remet ton chantier à zéro, mais ta <b>profession</b> te donne des jetons permanents pour débloquer des pouvoirs uniques.</p><div class="profession-row"><label for="profession-select">TA PROFESSION</label><select id="profession-select"><option value="demolisseur">Démolisseur · +20% dégâts</option><option value="ingenieur">Ingénieur · +20% ferraille</option><option value="geologue">Géologue · +20% jetons d'ascension</option></select></div></div><div class="ascension-action"><div class="token-preview"><span>JETONS À GAGNER</span><b>✧ <strong id="token-preview">0</strong></b><small id="ascension-condition">Atteins le mur 10 pour ascensionner</small></div><button id="ascend-button" disabled>ASCENSIONNER ↗</button></div></div><div class="permanent-shop"><div class="permanent-header"><span>ARCHIVES PERMANENTES</span><small>ACHATS UNIQUEMENT EN JETONS</small></div><div class="permanent-grid" id="permanent-grid"></div></div></div>
+      </section>
+      <footer><span>BRIQUE PAR BRIQUE <span class="footer-dim">— Le chantier n'attend que toi.</span></span><button id="reset-button">EFFACER LA SAUVEGARDE</button><span class="footer-version">v1.0 · AUTOSAVE ACTIF</span></footer>
+    </main>
+    <div class="toast" id="toast" role="status"></div>
+  </div>
+  <script src="game.js"></script>
+</body>
+</html>
