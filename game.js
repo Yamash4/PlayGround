@@ -252,7 +252,7 @@
   function frame(time) {
     const dt=Math.min(.05,(time-lastTime)/1000||0); lastTime=time;
     if(avatarSwing>0)avatarSwing=Math.max(0,avatarSwing-dt*4.4);
-    for(let i=debris.length-1;i>=0;i--){const d=debris[i];d.x+=d.vx;d.y+=d.vy;d.vy+=.28;d.rot+=d.vr;d.life-=dt;if(d.y>434){d.y=434;d.vy*=-.32;d.vx*=.72;}if(d.life<=0)debris.splice(i,1);}
+    for(let i=debris.length-1;i>=0;i--){const d=debris[i];d.x+=d.vx;d.y+=d.vy;d.vy+=.28;d.rot+=d.vr;d.life-=dt;if(d.y>434){d.y=434;if(d.bounced){d.life=0;}else{d.bounced=true;d.vy*=-.32;d.vx*=.72;}}if(d.life<=0)debris.splice(i,1);}
     for(let i=sparks.length-1;i>=0;i--){const p=sparks[i];p.x+=p.vx;p.y+=p.vy;p.vy+=.2;p.life-=dt;if(p.life<=0)sparks.splice(i,1);}
     if(autoDps()>0&&wallHp>0){autoTick+=dt;if(autoTick>=.34){avatarSwing=.62;damageWall(autoDps()*autoTick,false,710,300);autoTick=0;}}
     render();requestAnimationFrame(frame);
