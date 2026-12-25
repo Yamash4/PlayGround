@@ -98,6 +98,7 @@
     for (let i=0;i<8;i++) sparks.push({x,y,vx:(Math.random()-.5)*6,vy:(Math.random()-.7)*6,life:.25+Math.random()*.3});
     const earned = Math.max(.25, hit) * coinMultiplier() * (materialFor(state.round).toughness > 1 ? Math.sqrt(materialFor(state.round).toughness) : 1);
     state.coins += earned;
+    $('#coins').textContent = fmt(state.coins); $('#game-coins').textContent = fmt(state.coins);
     $('#impact-label').textContent = `+${fmt(earned)} FERRAILLE`; $('#impact-label').classList.remove('show'); void $('#impact-label').offsetWidth; $('#impact-label').classList.add('show');
     if (wallHp <= .001) clearWall();
     updateUI(); render();
